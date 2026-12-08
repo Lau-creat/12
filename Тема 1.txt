@@ -1,0 +1,208 @@
+1. Создание иерархии плотностей: Подготовьте тестовое изображение в трех разрешениях (100x100, 200x200, 300x300) и разместите их по папкам 1.0x, 2.0x, 3.0x.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Иерархия плотностей')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Один и тот же asset на разных DPR:'),
+              const SizedBox(height: 16),
+              Image.asset(
+                'assets/images/test_image.png',
+                width: 100,
+                height: 100,
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  // Лог, чтобы видеть, какой файл реально грузится
+                  final resolver = AssetImage(
+                    'assets/images/test_image.png',
+                  );
+                  resolver.obtainKey(ImageConfiguration(
+                    devicePixelRatio: MediaQuery.of(context).devicePixelRatio,
+                  )).then((key) => debugPrint('Загружен вариант: $key'));
+                  return Image.asset(
+                    'assets/images/test_image.png',
+                    width: 100,
+                    height: 100,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+2. Эксперимент с плотностью эмулятора: Запустите приложение на эмуляторах с разным DPR (например, mdpi и xxhdpi) и проверьте через логи, какой конкретно файл загружается.
+
+```dart
+import 'package:flutter/material.dart';
+
+class DensityCheckScreen extends StatelessWidget {
+  const DensityCheckScreen({super.key});
+
+  void _check(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    debugPrint('Device Pixel Ratio: $dpr');
+
+    // Какой вариант выберет фреймворк для этого DPR
+    final asset = const AssetImage('assets/images/test_image.png');
+    final key = asset.obtainKey(
+      ImageConfiguration(devicePixelRatio: dpr),
+    );
+    key.then((k) => debugPrint('Выбранный asset: $k'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _check(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('DPR experiment')),
+      body: Center(
+        child: Image.asset('assets/images/test_image.png', width: 100),
+      ),
+    );
+  }
+}
+```
+
+3. Оптимизация через cacheWidth: Продемонстрируйте снижение потребления оперативной памяти при загрузке 4K-картинки в иконку размером 50x50 с помощью параметра cacheWidth.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const OptimizedApp());
+
+class OptimizedApp extends StatelessWidget {
+  const OptimizedApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('cacheWidth demo')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Без cacheWidth — ~33 МБ в памяти:'),
+              Image.asset('assets/images/photo_4k.jpg', width: 50, height: 50),
+              const SizedBox(height: 24),
+              const Text('С cacheWidth: 50 — декодируется только 50px:'),
+              Image.asset(
+                'assets/images/photo_4k.jpg',
+                width: 50,
+                height: 50,
+                cacheWidth: 50, // ← ключевой параметр
+                fit: BoxFit.cover,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+4. Овальный аватар из ассета: Отобразите изображение внутри виджета CircleAvatar с использованием провайдера AssetImage.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Аватар')),
+        body: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundImage: AssetImage('assets/images/avatar.png'),
+                backgroundColor: Colors.grey.shade200,
+              ),
+              SizedBox(height: 12),
+              Text('Пользователь'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+5. Безопасная обработка сбоев: Сделайте намеренную ошибку в пути файла и настройте показ красивого виджета-заглушки через errorBuilder.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('errorBuilder demo')),
+        body: Center(
+          child: Image.asset(
+            'assets/images/nesushchestvuyushchiy_fayl.png', // намеренная ошибка
+            width: 200,
+            height: 200,
+            errorBuilder: (context, error, stackTrace) {
+              debugPrint('Ошибка загрузки: $error');
+              return Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.image_not_supported,
+                        size: 48, color: Colors.blueGrey),
+                    SizedBox(height: 8),
+                    Text(
+                      'Картинка не загрузилась',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.blueGrey),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
