@@ -132,11 +132,219 @@ class ProductImageWidget extends StatelessWidget {
 ### Задания для закрепления
 
 1. **Создание иерархии плотностей:** Подготовьте тестовое изображение в трех разрешениях (100x100, 200x200, 300x300) и разместите их по папкам `1.0x`, `2.0x`, `3.0x`.
+
+```yaml
+flutter:
+  assets:
+    - assets/images/
+    - assets/images/2.0x/
+    - assets/images/3.0x/
+```
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Иерархия плотностей')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Один и тот же asset на разных DPR:'),
+              const SizedBox(height: 16),
+              Image.asset(
+                'assets/images/test_image.png',
+                width: 100,
+                height: 100,
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  // Лог, чтобы видеть, какой файл реально грузится
+                  final resolver = AssetImage(
+                    'assets/images/test_image.png',
+                  );
+                  resolver.obtainKey(ImageConfiguration(
+                    devicePixelRatio: MediaQuery.of(context).devicePixelRatio,
+                  )).then((key) => debugPrint('Загружен вариант: $key'));
+                  return Image.asset(
+                    'assets/images/test_image.png',
+                    width: 100,
+                    height: 100,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 2. **Эксперимент с плотностью эмулятора:** Запустите приложение на эмуляторах с разным DPR (например, mdpi и xxhdpi) и проверьте через логи, какой конкретно файл загружается.
+
+```dart
+import 'package:flutter/material.dart';
+
+class DensityCheckScreen extends StatelessWidget {
+  const DensityCheckScreen({super.key});
+
+  void _check(BuildContext context) {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    debugPrint('Device Pixel Ratio: $dpr');
+
+    // Какой вариант выберет фреймворк для этого DPR
+    final asset = const AssetImage('assets/images/test_image.png');
+    final key = asset.obtainKey(
+      ImageConfiguration(devicePixelRatio: dpr),
+    );
+    key.then((k) => debugPrint('Выбранный asset: $k'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _check(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('DPR experiment')),
+      body: Center(
+        child: Image.asset('assets/images/test_image.png', width: 100),
+      ),
+    );
+  }
+}
+```
 3. **Оптимизация через cacheWidth:** Продемонстрируйте снижение потребления оперативной памяти при загрузке 4K-картинки в иконку размером 50x50 с помощью параметра `cacheWidth`.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const OptimizedApp());
+
+class OptimizedApp extends StatelessWidget {
+  const OptimizedApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('cacheWidth demo')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Без cacheWidth — ~33 МБ в памяти:'),
+              Image.asset('assets/images/photo_4k.jpg', width: 50, height: 50),
+              const SizedBox(height: 24),
+              const Text('С cacheWidth: 50 — декодируется только 50px:'),
+              Image.asset(
+                'assets/images/photo_4k.jpg',
+                width: 50,
+                height: 50,
+                cacheWidth: 50, // ← ключевой параметр
+                fit: BoxFit.cover,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 4. **Овальный аватар из ассета:** Отобразите изображение внутри виджета `CircleAvatar` с использованием провайдера `AssetImage`.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Аватар')),
+        body: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundImage: AssetImage('assets/images/avatar.png'),
+                backgroundColor: Colors.grey.shade200,
+              ),
+              SizedBox(height: 12),
+              Text('Пользователь'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 5. **Безопасная обработка сбоев:** Сделайте намеренную ошибку в пути файла и настройте показ красивого виджета-заглушки через `errorBuilder`.
 
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('errorBuilder demo')),
+        body: Center(
+          child: Image.asset(
+            'assets/images/nesushchestvuyushchiy_fayl.png', // намеренная ошибка
+            width: 200,
+            height: 200,
+            errorBuilder: (context, error, stackTrace) {
+              debugPrint('Ошибка загрузки: $error');
+              return Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey.shade50,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.image_not_supported,
+                        size: 48, color: Colors.blueGrey),
+                    SizedBox(height: 8),
+                    Text(
+                      'Картинка не загрузилась',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.blueGrey),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 ---
 
 ## Тема 2. Векторная графика (SVG) и микро-анимации Lottie
@@ -223,11 +431,288 @@ class _SuccessAnimationViewState extends State<SuccessAnimationView>
 ### Задания для закрепления
 
 1. **Подключение SVG-иконки:** Подключите библиотеку `flutter_svg`, добавьте SVG-файл в `pubspec.yaml` и выведите его на экран.
+
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.9
+
+flutter:
+  assets:
+    - assets/icons/
+```
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('SVG-иконка')),
+        body: const Center(
+          child: SvgPicture.asset(
+            'assets/icons/star.svg',
+            width: 100,
+            height: 100,
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 2. **Адаптивная перекраска SVG:** Реализуйте переключение цвета SVG-иконки (белый в темной теме, черный в светлой) через `ColorFilter.mode`.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: const SvgColorScreen(),
+      theme: ThemeData.light(),
+      darkTheme: ThemeData.dark(),
+      themeMode: ThemeMode.system,
+    );
+  }
+}
+
+class SvgColorScreen extends StatelessWidget {
+  const SvgColorScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Текущая яркость темы: тёмная или светлая
+    final bool isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final Color iconColor = isDark ? Colors.white : Colors.black;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Адаптивный SVG')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Тема: ${isDark ? "тёмная" : "светлая"}'),
+            const SizedBox(height: 20),
+            SvgPicture.asset(
+              'assets/icons/star.svg',
+              width: 100,
+              height: 100,
+              colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
 3. **Зацикленная анимация загрузки:** Скачайте бесплатную Lottie-анимацию спиннера и настройте её бесконечное воспроизведение (`repeat: true`).
+
+```yaml
+dependencies:
+  lottie: ^3.1.0
+
+flutter:
+  assets:
+    - assets/animations/
+```
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Lottie спиннер')),
+        body: const Center(
+          child: Lottie.asset(
+            'assets/animations/spinner.json',
+            width: 120,
+            height: 120,
+            repeat: true, // бесконечное воспроизведение
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 4. **Управление анимацией по кнопке:** Настройте запуск Lottie-анимации «Лайк» только при нажатии пользователем на карточку.
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(home: LikeCardScreen());
+  }
+}
+
+class LikeCardScreen extends StatefulWidget {
+  const LikeCardScreen({super.key});
+
+  @override
+  State<LikeCardScreen> createState() => _LikeCardScreenState();
+}
+
+class _LikeCardScreenState extends State<LikeCardScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _playLike() {
+    // Сбрасываем и запускаем с начала
+    _controller
+      ..reset()
+      ..forward();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Лайк по тапу')),
+      body: Center(
+        child: GestureDetector(
+          onTap: _playLike,
+          child: Card(
+            margin: const EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Анимация не проигрывается автоматически:
+                  // repeat: false и управляем контроллером вручную
+                  Lottie.asset(
+                    'assets/animations/like.json',
+                    width: 100,
+                    height: 100,
+                    controller: _controller,
+                    repeat: false,
+                  ),
+                  const Text('Нажми на карточку, чтобы лайкнуть'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 5. **Индикатор прогресса по тапу:** Свяжите контроллер Lottie с ползунком `Slider`, управляя прогрессом анимации вручную через `_controller.value`.
 
+```dart
+import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(home: SliderLottieScreen());
+  }
+}
+
+class SliderLottieScreen extends StatefulWidget {
+  const SliderLottieScreen({super.key});
+
+  @override
+  State<SliderLottieScreen> createState() => _SliderLottieScreenState();
+}
+
+class _SliderLottieScreenState extends State<SliderLottieScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this)
+      ..value = 0.0; // стартовое положение — начало анимации
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Lottie + Slider')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Lottie.asset(
+              'assets/animations/progress.json',
+              width: 150,
+              height: 150,
+              controller: _controller,
+              repeat: false,
+            ),
+            // Ползунок двигает анимацию: контроллер слушает Slider
+            Slider(
+              value: _controller.value,
+              onChanged: (double value) {
+                setState(() {
+                  _controller.value = value; // ручное управление прогрессом
+                });
+              },
+            ),
+            Text('Прогресс: ${(_controller.value * 100).round()}%'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
 ---
 
 ## Тема 3. Типографика: шрифты, начертания и кастомные иконки
@@ -280,11 +765,157 @@ ThemeData buildAppTheme() {
 ### Задания для закрепления
 
 1. **Подключение семейства шрифтов:** Зарегистрируйте в проекте локальный шрифт с тремя начертаниями (Light, Regular, Bold).
+
+```yaml
+flutter:
+  fonts:
+    - family: MyFont
+      fonts:
+        - asset: assets/fonts/MyFont-Light.ttf
+          weight: 300
+        - asset: assets/fonts/MyFont-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/MyFont-Bold.ttf
+          weight: 700
+```
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Начертания шрифта')),
+        body: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Light — вес 300',
+                style: TextStyle(
+                  fontFamily: 'MyFont',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w300,
+                ),
+              ),
+              Text(
+                'Regular — вес 400',
+                style: TextStyle(
+                  fontFamily: 'MyFont',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              Text(
+                'Bold — вес 700',
+                style: TextStyle(
+                  fontFamily: 'MyFont',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 2. **Создание кастомного шрифта иконок (IconFont):** Сгенерируйте с помощью сервиса FlutterIcon шрифт из 5 своих SVG и выведите иконку через класс `Icon(IconData(0xe800, fontFamily: 'MyIcons'))`.
+
+```yaml
+flutter:
+  fonts:
+    - family: MyIcons
+      fonts:
+        - asset: assets/fonts/MyIcons.ttf
+```
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Кастомный IconFont')),
+        body: Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              // Коды 0xe800, 0xe801... берутся из скачанного my_icons.dart
+              Icon(IconData(0xe800, fontFamily: 'MyIcons'), size: 48),
+              SizedBox(width: 16),
+              Icon(IconData(0xe801, fontFamily: 'MyIcons'), size: 48),
+              SizedBox(width: 16),
+              Icon(IconData(0xe802, fontFamily: 'MyIcons'), size: 48),
+              SizedBox(width: 16),
+              Icon(IconData(0xe803, fontFamily: 'MyIcons'), size: 48),
+              SizedBox(width: 16),
+              Icon(IconData(0xe804, fontFamily: 'MyIcons'), size: 48),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 3. **Настройка резервного шрифта (Font Fallback):** Настройте в `TextStyle` параметр `fontFamilyFallback: ['Roboto', 'Arial']` на случай отсутствия редких символов.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(title: const Text('Font Fallback')),
+        body: const Center(
+          child: Text(
+            'Обычный текст 123 — редкие символы: ⚡ ☂ ♞ あ',
+            style: TextStyle(
+              fontFamily: 'MyFont',          // основной шрифт
+              fontFamilyFallback: [          // резервные шрифты
+                'Roboto',
+                'Arial',
+              ],
+              fontSize: 20,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
 4. **Глобальная смена шрифта приложения:** Настройте переключение шрифта интерфейса во время работы приложения через провайдер состояния.
+
+```dart
+
+```
 5. **Форматирование цифр фиксированной ширины:** Включите табличные цифры моноширинного отображения с помощью `fontFeatures: [FontFeature.tabularFigures()]` для экрана таймера.
 
+```dart
+
+```
 ---
 
 ## Тема 4. Текстовые и бинарные ресурсы: rootBundle и чтение файлов
@@ -330,11 +961,30 @@ class LocalAssetRepository {
 ### Задания для закрепления
 
 1. **Чтение файла политики конфиденциальности:** Разместите в `assets/docs/privacy.txt` большой текст договора и отобразите его в прокручиваемом виджете `SingleChildScrollView`.
+
+```dart
+
+```
 2. **Парсер списка регионов:** Создайте JSON со списком областей и городов. Распарсите его в строго типизированные модели при старте экрана.
+
+```dart
+
+```
 3. **Копирование базы данных из ассетов:** Напишите метод, проверяющий наличие локального файла SQLite в памяти устройства и копирующий его из ассетов при первом запуске.
+
+```dart
+
+```
 4. **Контекстный DefaultAssetBundle:** Замените `rootBundle` на `DefaultAssetBundle.of(context)` и объясните, почему это повышает тестируемость кода.
+
+```dart
+
+```
 5. **Чтение бинарного аудиофайла:** Загрузите байты звукового эффекта из папки `assets/audio/click.mp3` и выведите его размер в килобайтах.
 
+```dart
+
+```
 ---
 
 ## Тема 5. Типобезопасность ассетов (FlutterGen) и предзагрузка (Precaching)
@@ -395,11 +1045,30 @@ class _SplashScreenState extends State<SplashScreen> {
 ### Задания для закрепления
 
 1. **Настройка FlutterGen:** Подключите `flutter_gen_runner` и сгенерируйте класс `Assets` для своего набора картинок.
+
+```dart
+
+```
 2. **Эксперимент с белым миганием:** Смоделируйте медленный переход на экран с тяжелой фотографией и устраните задержку отрисовки через `precacheImage`.
+
+```dart
+
+```
 3. **Предзагрузка векторного SVG:** Используйте метод `precachePicture` из пакета `flutter_svg` для предварительного прогрева векторного логотипа.
+
+```dart
+
+```
 4. **Конфигурация flutter_gen.yaml:** Настройте интеграцию генератора со стилем интеграции виджетов в корневом конфигураторе `build.yaml`.
+
+```dart
+
+```
 5. **Проверка несуществующего пути:** Убедитесь, что при удалении картинки из папки генератор немедленно выдает ошибку компиляции в местах её старого использования.
 
+```dart
+
+```
 ---
 
 ## 50 Смешанных заданий по работе с ресурсами
@@ -409,70 +1078,265 @@ class _SplashScreenState extends State<SplashScreen> {
 ### Блок 1: Растровая графика, экраны и адаптивность (1–10)
 
 1. **Адаптивный баннер акции:** Сверстайте рекламный баннер, корректно отображающий графику на экранах от `1.0x` (старые телефоны) до `3.0x` (флагманы).
+
+```dart
+
+```
 2. **Ограничение декодирования памяти:** Загрузите 10 тяжелых фотографий галереи в сетку `GridView`, жестко ограничив размер декодирования параметром `cacheHeight: 150`.
+
+```dart
+
+```
 3. **Плейсхолдер с размытием (BlurHash):** Реализуйте показ компактного размытого плейсхолдера во время декодирования полноразмерного ассета.
+
+```dart
+
+```
 4. **Круглый аватар с границей:** Оформите изображение пользователя внутри `Container` с рамкой цвета темы и скруглением `BoxShape.circle`.
+
+```dart
+
+```
 5. **Фоновый паттерн с повторением (Repeat):** Настройте бесшовное замощение фона экрана миниатюрным ассетом с помощью `ImageRepeat.repeat`.
+
+```dart
+
+```
 6. **Конвертация изображений в WebP:** Переведите 5 растровых PNG-файлов в формат WebP сжатия без потерь и сравните уменьшение размера APK-бандла.
+
+```dart
+
+```
 7. **Инверсия цветов темной темы:** Реализуйте смену логотипа компании на контрастную версию при переключении `ThemeMode.dark`.
+
+```dart
+
+```
 8. **Эффект параллакса на ассете:** Сделайте смещение фонового изображения при прокрутке экрана `CustomScrollView`.
+
+```dart
+
+```
 9. **Виджет сравнения "До/После":** Сверстайте интерактивный ползунок, открывающий две наложенные картинки из ассетов.
+
+```dart
+
+```
 10. **Кэш-менеджер для ассетов:** Разработайте синглтон-сервис, проводящий пакетный `precacheImage` для 10 ключевых экранов при запуске приложения.
 
+```dart
+
+```
 ### Блок 2: Векторная графика (SVG) и Lottie (11–20)
 
 11. **Интерактивная карта торгового зала (SVG):** Выведите SVG-схему этажа магазина с возможностью клика по отдельным отделам.
+
+```dart
+
+```
 12. **Анимированный статус доставки (Lottie):** Сделайте переключение Lottie-анимаций в зависимости от статуса заказа: «Готовится», «Курьер в пути», «Доставлен».
+
+```dart
+
+```
 13. **Таббар с анимированными иконками:** Сверстайте нижнюю панель навигации `BottomNavigationBar`, где иконки проигрывают короткую векторную микро-анимацию при выборе.
+
+```dart
+
+```
 14. **Эффект конфетти при победе:** Запустите полноэкранную Lottie-анимацию салюта поверх экрана поздравления пользователя.
+
+```dart
+
+```
 15. **Динамическая замена цвета в Lottie:** Измените цвет шарфа персонажа в Lottie-анимации через класс `ValueDelegate`.
+
+```dart
+
+```
 16. **SVG-график аналитики:** Отобразите векторную инфографику с динамической подстановкой акцентного цвета бренда.
+
+```dart
+
+```
 17. **Анимация перелистывания страниц (Onboarding):** Привяжите анимацию Lottie к горизонтальному свайпу контроллера `PageView`.
+
+```dart
+
+```
 18. **SVG-бейджи наград:** Сверстайте сетку из 6 бейджей достижений, заблокированные награды отображайте полупрозрачным монохромным фильтром.
+
+```dart
+
+```
 19. **Кнопка с индикатором загрузки внутри:** Сделайте кнопку подтверждения, в которой текст при клике сменяется маленькой Lottie-анимацией спиннера.
+
+```dart
+
+```
 20. **Аудит производительности SVG:** Протестируйте частоту кадров (FPS) при рендеринге 100 сложных SVG-иконок в длинном списке `ListView`.
 
+```dart
+
+```
 ### Блок 3: Шрифты, глифы и типографика (21–30)
 
 21. **Динамический размер шрифта для слабовидящих:** Настройте текстовые стили так, чтобы они масштабировались системным коэффициентом `MediaQuery.textScalerOf(context)`.
+
+```dart
+
+```
 22. **Моноширинный таймер обратного отсчета:** Выведите таймер «00:59:01» шрифтом с табличными цифрами, исключив горизонтальное дрожание текста при смене секунд.
+
+```dart
+
+```
 23. **Стилизованная буквица (Drop Cap):** Оформите первую букву статьи гигантским акцентным шрифтом с обтеканием остальным текстом.
+
+```dart
+
+```
 24. **Собственный пак иконок компании:** Упакуйте 10 корпоративных символов в файл шрифта `.ttf` и напишите статический класс иконок `AppIcons.wallet`.
+
+```dart
+
+```
 25. **Двуязычный шрифтовой набор:** Настройте семейство шрифтов с автоматическим откатом (Fallback) на китайские и арабские иероглифы.
+
+```dart
+
+```
 26. **Кастомный градиент на тексте:** Реализуйте градиентную заливку заголовка с использованием шейдера `ShaderMask` поверх кастомного шрифта.
+
+```dart
+
+```
 27. **Шрифтовой трекинг и кернинг:** Сверстайте заголовок премиум-карты с увеличенным межбуквенным интервалом `letterSpacing: 4.0`.
+
+```dart
+
+```
 28. **Пакетное подключение локалей шрифтов:** Сконфигурируйте раздельные шрифты для русского (кириллица) и греческого алфавитов.
+
+```dart
+
+```
 29. **Офлайн-упаковка Google Fonts:** Скачайте шрифт из репозитория Google и переведите его на локальное обслуживание без сетевых запросов.
+
+```dart
+
+```
 30. **Интерактивный селектор шрифтов:** Сделайте экран настроек чтения в читалке книг с выбором из 4 предустановленных гарнитур (Serif, Sans, Mono, Rounded).
 
+```dart
+
+```
 ### Блок 4: Чтение JSON, файлов конфигурации и баз (31–40)
 
 31. **Локальный каталог стран с телефонными кодами:** Загрузите JSON со 190 странами, флагами и кодами телефонов для экрана регистрации.
+
+```dart
+
+```
 32. **Предзагруженная база городов России:** Распарсите локальный CSV-файл с 1100 городами и реализуйте быстрый поиск по первым буквам.
+
+```dart
+
+```
 33. **Конфигурационный файл темы оформления:** Считайте палитру оформления интерфейса из внешнего файла `theme_config.json`.
+
+```dart
+
+```
 34. **Экран "Часто задаваемые вопросы" (FAQ):** Сформируйте раскрывающийся список `ExpansionTile` на основе локального JSON-файла вопросов и ответов.
+
+```dart
+
+```
 35. **Локальный справочник правил дорожного движения:** Реализуйте загрузку билетов ПДД с картинками и текстами вопросов из ассетов.
+
+```dart
+
+```
 36. **Чтение файла Markdown:** Загрузите файл документации `changelog.md` из ассетов и отрендерите его через пакет `flutter_markdown`.
+
+```dart
+
+```
 37. **Инициализация шифрованного хранилища дефолтными ключами:** Считайте сертификат открытого ключа из файла `assets/certs/public.pem`.
+
+```dart
+
+```
 38. **Валидация целостности JSON при сборке:** Напишите Unit-тест, проверяющий корректность структуры и синтаксиса всех JSON-файлов в папке `assets/`.
+
+```dart
+
+```
 39. **Эмулятор задержки локального API:** Создайте фейковый сервис, возвращающий данные из JSON-файлов с искусственной паузой `Future.delayed(500ms)`.
+
+```dart
+
+```
 40. **Пакетная распаковка ZIP-архива ассетов:** Распакуйте архив со звуками птиц во внутреннее хранилище смартфона при первом запуске игры.
 
+```dart
+
+```
 ### Блок 5: Оптимизация памяти, предзагрузка и кодогенерация (41–50)
 
 41. **Полная интеграция FlutterGen:** Переведите коммерческий проект со 100 строковыми путями на типобезопасные классы `Assets.images...`.
+
+```dart
+
+```
 42. **Профилирование памяти утечек растра:** С помощью DevTools Memory профилировщика зафиксируйте объем, занимаемый декодированными изображениями.
+
+```dart
+
+```
 43. **Очистка системного кэша картинок:** Реализуйте сброс кэша `imageCache.clear()` и `imageCache.clearLiveImages()` при нехватке памяти.
+
+```dart
+
+```
 44. **Прогрессивный сплэш-скрин с предзагрузкой:** Запустите параллельный прогрев 15 ассетов во время показа стартового сплэш-экрана.
+
+```dart
+
+```
 45. **Изоляция ассетов в модуле UI Kit:** Создайте независимый пакет `shared_ui`, упакуйте туда все шрифты и логотипы, и подключите его в основное приложение через параметр `package`.
+
+```dart
+
+```
 46. **Контроль размера ассетов в CI:** Напишите скрипт проверки, блокирующий коммит картинок весом более 500 КБ без предварительной оптимизации.
+
+```dart
+
+```
 47. **Адаптивный ресайз картинок под экран:** Настройте параметры `cacheWidth` пропорционально ширине экрана устройства через `MediaQuery.sizeOf(context)`.
+
+```dart
+
+```
 48. **Политика кэширования для слабых устройств:** Проверяйте объем RAM смартфона и отключайте анимации Lottie на устройствах с памятью менее 3 ГБ.
+
+```dart
+
+```
 49. **Пакетная конвертация векторных иконок в код:** Преобразуйте 20 SVG-иконок в чистые классы рисования через `CustomPainter` для мгновенного рендеринга.
+
+```dart
+
+```
 50. **Итоговый аудит ресурсного контура приложения (Production Audit):**
     - Проверьте отсутствие дублирующихся файлов в папке `assets/`.
     - Подтвердите наличие разрешений `1.0x`, `2.0x`, `3.0x` для всей ключевой растровой графики.
     - Убедитесь в отсутствии белых миганий при переходах между первыми тремя экранами.
     - Проверьте полную работоспособность приложения в режиме «В самолете» (Airplane Mode).
 
+```dart
+
+```
 ---
