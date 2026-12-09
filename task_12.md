@@ -908,13 +908,165 @@ class MyApp extends StatelessWidget {
 ```
 4. **Глобальная смена шрифта приложения:** Настройте переключение шрифта интерфейса во время работы приложения через провайдер состояния.
 
-```dart
+```yaml
+dependencies:
+  provider: ^6.1.2
+```
 
+```dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+// Состояние: какой шрифт сейчас выбран
+class FontController extends ChangeNotifier {
+  String _fontFamily = 'Roboto';
+  String get fontFamily => _fontFamily;
+
+  final List<String> availableFonts = ['Roboto', 'MyFont', 'Courier New'];
+
+  void setFont(String family) {
+    _fontFamily = family;
+    notifyListeners(); // уведомляем всех слушателей
+  }
+}
+
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => FontController(),
+      child: const MyApp(),
+    ),
+  );
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Читаем текущий шрифт из провайдера
+    final font = context.watch<FontController>();
+
+    return MaterialApp(
+      // Тема пересобирается при каждом notifyListeners()
+      theme: ThemeData(fontFamily: font.fontFamily),
+      home: const FontSwitcherScreen(),
+    );
+  }
+}
+
+class FontSwitcherScreen extends StatelessWidget {
+  const FontSwitcherScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.read<FontController>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Смена шрифта на лету')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Весь текст приложения использует текущий шрифт'),
+            const SizedBox(height: 24),
+            ...controller.availableFonts.map(
+              (f) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ElevatedButton(
+                  onPressed: () => controller.setFont(f),
+                  child: Text('Шрифт: $f'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 ```
 5. **Форматирование цифр фиксированной ширины:** Включите табличные цифры моноширинного отображения с помощью `fontFeatures: [FontFeature.tabularFigures()]` для экрана таймера.
 
 ```dart
+import 'dart:async';
+import 'package:flutter/material.dart';
 
+void main() => runApp(const TimerApp());
+
+class TimerApp extends StatelessWidget {
+  const TimerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(home: TimerScreen());
+  }
+}
+
+class TimerScreen extends StatefulWidget {
+  const TimerScreen({super.key});
+
+  @override
+  State<TimerScreen> createState() => _TimerScreenState();
+}
+
+class _TimerScreenState extends State<TimerScreen> {
+  Timer? _timer;
+  int _seconds = 0;
+
+  void _toggle() {
+    if (_timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        setState(() => _seconds++);
+      });
+    } else {
+      _timer?.cancel();
+      _timer = null;
+      setState(() {});
+    }
+  }
+
+  String _format(int total) {
+    final m = (total ~/ 60).toString().padLeft(2, '0');
+    final s = (total % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Таймер с табличными цифрами')),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              _format(_seconds),
+              style: const TextStyle(
+                fontSize: 64,
+                fontWeight: FontWeight.bold,
+                fontFeatures: [
+                  FontFeature.tabularFigures(), // моноширинные цифры
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _toggle,
+              child: Text(_timer == null ? 'Старт' : 'Пауза'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 ```
 ---
 
